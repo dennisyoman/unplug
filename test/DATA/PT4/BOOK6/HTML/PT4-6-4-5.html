@@ -719,10 +719,15 @@
     };
 
     // 依目前 .sensors > .sensor 位置，寫入 cards 的 sp（相對 #module_wrapper）
+    var activeCards_PT4_6_4_5 = function () {
+      return $(".contents > div.selected .toys .cards").first();
+    };
+
     var syncCardSp_PT4_6_4_5 = function () {
       var $wrap = $("#module_wrapper");
       var $slots = dropSensors_PT4_6_4_5();
-      if (!$wrap.length || !$slots.length) return;
+      var $cards = $(".contents > div.selected .toys .cards");
+      if (!$wrap.length || !$slots.length || !$cards.length) return;
       var wOff = $wrap.offset();
       var ratio = stageRatioReal || 1;
       var pts = [];
@@ -732,7 +737,7 @@
         var left = Math.round((r.left - wOff.left) / ratio);
         pts.push(top + "," + left);
       });
-      $(".PT4-6-4-5 .toys .cards").attr("sp", pts.join("^"));
+      $cards.attr("sp", pts.join("^"));
     };
 
     var syncNorepeat_PT4_6_4_5 = function () {
@@ -767,9 +772,7 @@
       var m = (el.className || "").match(/\bs(\d+)\b/);
       if (m) return parseInt(m[1], 10);
 
-      var sp = ($(".PT4-6-4-5 .toys .cards").first().attr("sp") || "").split(
-        "^",
-      );
+      var sp = (activeCards_PT4_6_4_5().attr("sp") || "").split("^");
       var t = parseInt(el.style.top, 10) || 0;
       var l = parseInt(el.style.left, 10) || 0;
       var best = -1;
@@ -820,28 +823,43 @@
     };
 
     var peelHook_PT4_6_4_5 = function (fn) {
+      var pairs = [
+        ["_PT4_6_3_4_checkStatus", "_PT4_6_3_4_origCheckStatus"],
+        ["_PT4_6_3_5_checkStatus", "_PT4_6_3_5_origCheckStatus"],
+        ["_PT4_6_4_4_checkStatus", "_PT4_6_4_4_origCheckStatus"],
+        ["_PT4_6_4_5_checkStatus", "_PT4_6_4_5_origCheckStatus"],
+        ["_PT4_6_3_4_handleDrag", "_PT4_6_3_4_origHandleDrag"],
+        ["_PT4_6_3_5_handleDrag", "_PT4_6_3_5_origHandleDrag"],
+        ["_PT4_6_4_4_handleDrag", "_PT4_6_4_4_origHandleDrag"],
+        ["_PT4_6_4_5_handleDrag", "_PT4_6_4_5_origHandleDrag"],
+      ];
       var n = 0;
-      while (typeof fn === "function" && n < 6) {
+      while (typeof fn === "function" && n < 12) {
         n += 1;
-        if (fn === window._PT4_6_4_4_checkStatus) {
-          fn = window._PT4_6_4_4_origCheckStatus;
-          continue;
+        var matched = false;
+        for (var i = 0; i < pairs.length; i++) {
+          if (fn === window[pairs[i][0]]) {
+            fn = window[pairs[i][1]];
+            matched = true;
+            break;
+          }
         }
-        if (fn === window._PT4_6_4_5_checkStatus) {
-          fn = window._PT4_6_4_5_origCheckStatus;
-          continue;
-        }
-        if (fn === window._PT4_6_4_4_handleDrag) {
-          fn = window._PT4_6_4_4_origHandleDrag;
-          continue;
-        }
-        if (fn === window._PT4_6_4_5_handleDrag) {
-          fn = window._PT4_6_4_5_origHandleDrag;
-          continue;
-        }
-        return fn;
+        if (!matched) return fn;
       }
       return null;
+    };
+
+    var isCardHook_PT4_6_4_5 = function (fn) {
+      return (
+        fn === window._PT4_6_3_4_checkStatus ||
+        fn === window._PT4_6_3_5_checkStatus ||
+        fn === window._PT4_6_4_4_checkStatus ||
+        fn === window._PT4_6_4_5_checkStatus ||
+        fn === window._PT4_6_3_4_handleDrag ||
+        fn === window._PT4_6_3_5_handleDrag ||
+        fn === window._PT4_6_4_4_handleDrag ||
+        fn === window._PT4_6_4_5_handleDrag
+      );
     };
 
     var wrapDragHooks_PT4_6_4_5 = function () {
@@ -851,8 +869,9 @@
       var rootCheck = peelHook_PT4_6_4_5(window.checkStatus);
       if (
         typeof rootCheck === "function" &&
-        rootCheck !== window._PT4_6_4_4_checkStatus &&
-        rootCheck !== window._PT4_6_4_5_checkStatus
+        !isCardHook_PT4_6_4_5(rootCheck) &&
+        (typeof window._PT4_cardRootCheckStatus !== "function" ||
+          isCardHook_PT4_6_4_5(window._PT4_cardRootCheckStatus))
       ) {
         window._PT4_cardRootCheckStatus = rootCheck;
       }
@@ -860,13 +879,13 @@
       window._PT4_6_4_5_origCheckStatus = window._PT4_cardRootCheckStatus;
       window._PT4_6_4_5_checkStatus = function () {
         if (!$("#module_wrapper").hasClass("PT4-6-4-5")) {
-          return window._PT4_6_4_5_origCheckStatus.apply(this, arguments);
+          return window._PT4_cardRootCheckStatus.apply(this, arguments);
         }
         var $sel = dropSensors_PT4_6_4_5().filter(".selected").first();
         var slotIdx = sensorIndex_PT4_6_4_5($sel);
 
         clearOccupiedSlot_PT4_6_4_5();
-        window._PT4_6_4_5_origCheckStatus.apply(this, arguments);
+        window._PT4_cardRootCheckStatus.apply(this, arguments);
 
         // 投放後：校正 sN（只留正確格），清掉 sensor selected，避免下次誤判
         var $die =
@@ -894,8 +913,9 @@
       var rootDrag = peelHook_PT4_6_4_5(window.handleDrag);
       if (
         typeof rootDrag === "function" &&
-        rootDrag !== window._PT4_6_4_4_handleDrag &&
-        rootDrag !== window._PT4_6_4_5_handleDrag
+        !isCardHook_PT4_6_4_5(rootDrag) &&
+        (typeof window._PT4_cardRootHandleDrag !== "function" ||
+          isCardHook_PT4_6_4_5(window._PT4_cardRootHandleDrag))
       ) {
         window._PT4_cardRootHandleDrag = rootDrag;
       }
@@ -903,7 +923,7 @@
       window._PT4_6_4_5_origHandleDrag = window._PT4_cardRootHandleDrag;
       window._PT4_6_4_5_handleDrag = function (ev) {
         if (!$("#module_wrapper").hasClass("PT4-6-4-5")) {
-          return window._PT4_6_4_5_origHandleDrag.apply(this, arguments);
+          return window._PT4_cardRootHandleDrag.apply(this, arguments);
         }
         if (!isDragging && $elem != null) {
           if ($($elem).hasClass("norepeat") && $($elem).hasClass("cached")) {
@@ -1022,6 +1042,10 @@
     var toyByKid = function (kid) {
       var $hit = $();
       if (!kid) return $hit;
+      $(".contents > div.selected .toys .toy").each(function () {
+        if ($(this).find("img").attr("kid") == kid) $hit = $(this);
+      });
+      if ($hit.length) return $hit;
       $(".PT4-6-4-5 .toys .toy").each(function () {
         if ($(this).find("img").attr("kid") == kid) $hit = $(this);
       });
@@ -1030,9 +1054,7 @@
 
     var placeToyAtSlot_PT4_6_4_5 = function (slotIdx, $srcToy) {
       if (!$srcToy || !$srcToy.length) return;
-      var sp = ($(".PT4-6-4-5 .toys .cards").first().attr("sp") || "").split(
-        "^",
-      );
+      var sp = (activeCards_PT4_6_4_5().attr("sp") || "").split("^");
       var pos = (sp[slotIdx] || "0,0").split(",");
       var w = parseInt($srcToy[0].style.width, 10) || 26;
       var h = parseInt($srcToy[0].style.height, 10) || 26;
@@ -1239,7 +1261,7 @@
     };
 
     var withinResetElem_PT4_6_4_5 = function () {
-      $(".PT4-6-4-5 .sensors .sensor")
+      $(".contents > div.selected .sensors > .sensor")
         .removeClass("wrong further closer")
         .text("");
       $("#module_wrapper .cardAvatarDie").remove();
@@ -1275,10 +1297,19 @@
     window.fillNumber_PT4_6_4_5 = fillNumber_PT4_6_4_5;
 
     $(document)
-      .off("compLoaded.pt4644")
-      .on("compLoaded.pt4644", "#module_wrapper", function () {
+      .off("compLoaded.pt4645")
+      .on("compLoaded.pt4645", "#module_wrapper", function () {
         ensureWrap_PT4_6_4_5();
         setTimeout(ensureWrap_PT4_6_4_5, 200);
+      });
+
+    $(document)
+      .off("click.pt4645tabs")
+      .on("click.pt4645tabs", ".PT4-6-4-5 .tabs > span", function () {
+        setTimeout(function () {
+          syncCardSp_PT4_6_4_5();
+          ensureWrap_PT4_6_4_5();
+        }, 80);
       });
 
     window.reactivate_PT4_6_4_5();

@@ -721,20 +721,65 @@
       });
     };
 
+    var peelHook_PT4_6_3_5 = function (fn) {
+      var pairs = [
+        ["_PT4_6_3_4_checkStatus", "_PT4_6_3_4_origCheckStatus"],
+        ["_PT4_6_3_5_checkStatus", "_PT4_6_3_5_origCheckStatus"],
+        ["_PT4_6_4_4_checkStatus", "_PT4_6_4_4_origCheckStatus"],
+        ["_PT4_6_4_5_checkStatus", "_PT4_6_4_5_origCheckStatus"],
+        ["_PT4_6_3_4_handleDrag", "_PT4_6_3_4_origHandleDrag"],
+        ["_PT4_6_3_5_handleDrag", "_PT4_6_3_5_origHandleDrag"],
+        ["_PT4_6_4_4_handleDrag", "_PT4_6_4_4_origHandleDrag"],
+        ["_PT4_6_4_5_handleDrag", "_PT4_6_4_5_origHandleDrag"],
+      ];
+      var n = 0;
+      while (typeof fn === "function" && n < 12) {
+        n += 1;
+        var matched = false;
+        for (var i = 0; i < pairs.length; i++) {
+          if (fn === window[pairs[i][0]]) {
+            fn = window[pairs[i][1]];
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) return fn;
+      }
+      return null;
+    };
+
+    var isCardHook_PT4_6_3_5 = function (fn) {
+      return (
+        fn === window._PT4_6_3_4_checkStatus ||
+        fn === window._PT4_6_3_5_checkStatus ||
+        fn === window._PT4_6_4_4_checkStatus ||
+        fn === window._PT4_6_4_5_checkStatus ||
+        fn === window._PT4_6_3_4_handleDrag ||
+        fn === window._PT4_6_3_5_handleDrag ||
+        fn === window._PT4_6_4_4_handleDrag ||
+        fn === window._PT4_6_4_5_handleDrag
+      );
+    };
+
     var wrapDragHooks_PT4_6_3_5 = function () {
       // HTML 可能早於 basic.js；用 window 避免 ReferenceError
       if (typeof window.checkStatus !== "function") return false;
+      if (!$("#module_wrapper").hasClass("PT4-6-3-5")) return false;
 
+      var rootCheck = peelHook_PT4_6_3_5(window.checkStatus);
       if (
-        !window._PT4_6_3_5_origCheckStatus ||
-        (window.checkStatus !== window._PT4_6_3_5_checkStatus &&
-          window.checkStatus !== window._PT4_6_3_5_origCheckStatus)
+        typeof rootCheck === "function" &&
+        !isCardHook_PT4_6_3_5(rootCheck) &&
+        (typeof window._PT4_cardRootCheckStatus !== "function" ||
+          isCardHook_PT4_6_3_5(window._PT4_cardRootCheckStatus))
       ) {
-        window._PT4_6_3_5_origCheckStatus = window.checkStatus;
+        window._PT4_cardRootCheckStatus = rootCheck;
       }
+      if (typeof window._PT4_cardRootCheckStatus !== "function") return false;
+      window._PT4_6_3_5_origCheckStatus = window._PT4_cardRootCheckStatus;
       window._PT4_6_3_5_checkStatus = function () {
         if (!$("#module_wrapper").hasClass("PT4-6-3-5")) {
-          return window._PT4_6_3_5_origCheckStatus.apply(this, arguments);
+          return window._PT4_cardRootCheckStatus.apply(this, arguments);
         }
         var $sel = $(
           ".contents > div.selected .sensorArea > .selected",
@@ -744,7 +789,7 @@
         // 任務二 single：投放前清掉該格舊牌
         clearOccupiedSingle_PT4_6_3_5(slotIdx, null);
 
-        window._PT4_6_3_5_origCheckStatus.apply(this, arguments);
+        window._PT4_cardRootCheckStatus.apply(this, arguments);
 
         var $die =
           slotIdx >= 0
@@ -778,6 +823,7 @@
     };
 
     var ensureWrap_PT4_6_3_5 = function () {
+      if (!$("#module_wrapper").hasClass("PT4-6-3-5")) return;
       initDieHammer_PT4_6_3_5();
       if (typeof window.checkStatus !== "function") return;
       if (window.checkStatus === window._PT4_6_3_5_checkStatus) return;

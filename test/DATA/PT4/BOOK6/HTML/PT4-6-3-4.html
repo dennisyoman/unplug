@@ -468,21 +468,66 @@
       );
     };
 
+    var peelHook_PT4_6_3_4 = function (fn) {
+      var pairs = [
+        ["_PT4_6_3_4_checkStatus", "_PT4_6_3_4_origCheckStatus"],
+        ["_PT4_6_3_5_checkStatus", "_PT4_6_3_5_origCheckStatus"],
+        ["_PT4_6_4_4_checkStatus", "_PT4_6_4_4_origCheckStatus"],
+        ["_PT4_6_4_5_checkStatus", "_PT4_6_4_5_origCheckStatus"],
+        ["_PT4_6_3_4_handleDrag", "_PT4_6_3_4_origHandleDrag"],
+        ["_PT4_6_3_5_handleDrag", "_PT4_6_3_5_origHandleDrag"],
+        ["_PT4_6_4_4_handleDrag", "_PT4_6_4_4_origHandleDrag"],
+        ["_PT4_6_4_5_handleDrag", "_PT4_6_4_5_origHandleDrag"],
+      ];
+      var n = 0;
+      while (typeof fn === "function" && n < 12) {
+        n += 1;
+        var matched = false;
+        for (var i = 0; i < pairs.length; i++) {
+          if (fn === window[pairs[i][0]]) {
+            fn = window[pairs[i][1]];
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) return fn;
+      }
+      return null;
+    };
+
+    var isCardHook_PT4_6_3_4 = function (fn) {
+      return (
+        fn === window._PT4_6_3_4_checkStatus ||
+        fn === window._PT4_6_3_5_checkStatus ||
+        fn === window._PT4_6_4_4_checkStatus ||
+        fn === window._PT4_6_4_5_checkStatus ||
+        fn === window._PT4_6_3_4_handleDrag ||
+        fn === window._PT4_6_3_5_handleDrag ||
+        fn === window._PT4_6_4_4_handleDrag ||
+        fn === window._PT4_6_4_5_handleDrag
+      );
+    };
+
     var wrapDragHooks_PT4_6_3_4 = function () {
       // HTML 比 basic.js 先跑：此時 checkStatus 可能还不存在，要等 compLoaded / retry
-      if (typeof checkStatus !== "function") {
+      if (typeof window.checkStatus !== "function") {
         return false;
       }
+      if (!$("#module_wrapper").hasClass("PT4-6-3-4")) return false;
+      var rootCheck = peelHook_PT4_6_3_4(window.checkStatus);
       if (
-        !window._PT4_6_3_4_origCheckStatus ||
-        (checkStatus !== window._PT4_6_3_4_checkStatus &&
-          checkStatus !== window._PT4_6_3_4_origCheckStatus)
+        typeof rootCheck === "function" &&
+        !isCardHook_PT4_6_3_4(rootCheck) &&
+        (typeof window._PT4_cardRootCheckStatus !== "function" ||
+          isCardHook_PT4_6_3_4(window._PT4_cardRootCheckStatus))
       ) {
-        window._PT4_6_3_4_origCheckStatus = checkStatus;
+        window._PT4_cardRootCheckStatus = rootCheck;
       }
+      if (typeof window._PT4_cardRootCheckStatus !== "function") return false;
+      window._PT4_6_3_4_origCheckStatus = window._PT4_cardRootCheckStatus;
       window._PT4_6_3_4_checkStatus = function () {
         if (!$("#module_wrapper").hasClass("PT4-6-3-4")) {
-          return window._PT4_6_3_4_origCheckStatus.apply(this, arguments);
+          return window._PT4_cardRootCheckStatus.apply(this, arguments);
         }
         var $sel = $(
           ".contents > div.selected .sensorArea > .selected, .PT4-6-3-4 .sensorArea > span.selected",
@@ -490,7 +535,7 @@
         var slotIdx = $sel.length ? $sel.index() : -1;
 
         clearOccupiedSlot_PT4_6_3_4();
-        window._PT4_6_3_4_origCheckStatus.apply(this, arguments);
+        window._PT4_cardRootCheckStatus.apply(this, arguments);
 
         // 投放後：校正 sN（只留正確格），清掉 sensor selected，避免下次誤判
         var $die =
@@ -509,29 +554,42 @@
         }
         $(".PT4-6-3-4 .sensorArea > span").removeClass("selected");
       };
-      checkStatus = window._PT4_6_3_4_checkStatus;
       window.checkStatus = window._PT4_6_3_4_checkStatus;
+      try {
+        checkStatus = window._PT4_6_3_4_checkStatus;
+      } catch (e) {}
 
-      if (typeof handleDrag === "function") {
+      if (typeof window.handleDrag === "function") {
+        var rootDrag = peelHook_PT4_6_3_4(window.handleDrag);
         if (
-          !window._PT4_6_3_4_origHandleDrag ||
-          (handleDrag !== window._PT4_6_3_4_handleDrag &&
-            handleDrag !== window._PT4_6_3_4_origHandleDrag)
+          typeof rootDrag === "function" &&
+          !isCardHook_PT4_6_3_4(rootDrag) &&
+          (typeof window._PT4_cardRootHandleDrag !== "function" ||
+            isCardHook_PT4_6_3_4(window._PT4_cardRootHandleDrag))
         ) {
-          window._PT4_6_3_4_origHandleDrag = handleDrag;
+          window._PT4_cardRootHandleDrag = rootDrag;
         }
-        window._PT4_6_3_4_handleDrag = function (ev) {
-          return window._PT4_6_3_4_origHandleDrag.apply(this, arguments);
-        };
-        handleDrag = window._PT4_6_3_4_handleDrag;
-        window.handleDrag = window._PT4_6_3_4_handleDrag;
+        if (typeof window._PT4_cardRootHandleDrag === "function") {
+          window._PT4_6_3_4_origHandleDrag = window._PT4_cardRootHandleDrag;
+          window._PT4_6_3_4_handleDrag = function (ev) {
+            if (!$("#module_wrapper").hasClass("PT4-6-3-4")) {
+              return window._PT4_cardRootHandleDrag.apply(this, arguments);
+            }
+            return window._PT4_cardRootHandleDrag.apply(this, arguments);
+          };
+          window.handleDrag = window._PT4_6_3_4_handleDrag;
+          try {
+            handleDrag = window._PT4_6_3_4_handleDrag;
+          } catch (e2) {}
+        }
       }
 
       return true;
     };
 
     var ensureWrap_PT4_6_3_4 = function () {
-      if (checkStatus === window._PT4_6_3_4_checkStatus) return;
+      if (!$("#module_wrapper").hasClass("PT4-6-3-4")) return;
+      if (window.checkStatus === window._PT4_6_3_4_checkStatus) return;
       wrapDragHooks_PT4_6_3_4();
     };
 
